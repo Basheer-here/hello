@@ -1,0 +1,361 @@
+SETUP CELL (same at the top of every practical)
+---------------------------------------------------------------------
+!java -version
+import sys
+import pyspark
+print("Python version:", sys.version)
+print("PySpark version:", pyspark.__version__)
+from pyspark.sql import SparkSession
+from pyspark import SparkContext
+spark = SparkSession.builder \
+.appName("SparkPracticals") \
+.getOrCreate()
+sc = spark.sparkContext
+print("Spark version:", spark.version)
+print("Scala version:",
+spark._jvm.scala.util.Properties.versionNumberString())
+
+!pip install pyspark
+
+from pyspark.sql import SparkSession
+
+# Initialize Spark Session and Context
+spark = SparkSession.builder.appName("ColabSpark").getOrCreate()
+sc = spark.sparkContext
+
+
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("SparkPracticals").getOrCreate()
+sc = spark.sparkContext
+ 
+ 
+=====================================================================
+PRACTICAL 2B
+QUESTION: Spark Basics and RDD Interface
+---------------------------------------------------------------------
+data = [ 1, 2 , 3 , 4 , 5 ]
+rdd = sc.parallelize(data)
+print("RDD elements:", rdd.collect())
+ 
+squaredRDD = rdd.map(lambda x: x * x)
+print("Squared RDD:", squaredRDD.collect())
+ 
+result = squaredRDD.reduce(lambda x, y: x + y)
+print("Sum of squared numbers:", result)
+ 
+squaredRDD.cache()
+print("Cached RDD:", squaredRDD.collect())
+print("Is cached:", squaredRDD.is_cached)
+ 
+ 
+=====================================================================
+PRACTICAL 3
+QUESTION: Filtering RDDs and Minimum Temperature by Location
+---------------------------------------------------------------------
+from pyspark import SparkContext
+sc = SparkContext.getOrCreate()
+ 
+def parseLine(line):
+    fields = line.split(',')
+    stationID = fields[0]
+    entryType = fields[2]
+ 
+    temperature = float(fields[3])*0.1*(9.0 / 5.0)+32.0
+    return (stationID, entryType , temperature)
+ 
+lines = sc.textFile("datasrc/practical_3/1800.csv")
+lines
+ 
+parsedLines = lines.map(parseLine)
+print(parsedLines)
+minTemps = parsedLines.filter(lambda x: x[1] == "TMIN")
+print(minTemps)
+ 
+stationTemps = minTemps.map(lambda x: (x[0], x[2]))
+ 
+minTempsByStation = stationTemps.reduceByKey(lambda x, y: min(x, y))
+ 
+results = minTempsByStation.collect()
+for station, temperature in sorted(results):
+    print("{}\t{:.2f}F".format(station, temperature))
+ 
+ 
+=====================================================================
+PRACTICAL 4
+QUESTION: Counting Word Occurrences using flatMap()
+---------------------------------------------------------------------
+from pyspark import SparkContext
+sc = SparkContext.getOrCreate()
+ 
+data = [
+    "Apache Spark is fast",
+    "Spark is used for big data",
+    "Big data processing with spark"
+]
+ 
+textRDD = sc.parallelize(data)
+ 
+wordsRDD = textRDD.flatMap(lambda line: line.split())
+wordPairsRDD = wordsRDD.map(lambda word: (word.lower(),1))
+wordCountsRDD = wordPairsRDD.reduceByKey(lambda a,b: a+b)
+ 
+for word, count in sorted(wordCountsRDD.collect()):
+    print(f"{word}: {count}")
+ 
+ 
+=====================================================================
+PRACTICAL 5
+QUESTION: Executing SQL Commands and SQL-Style Functions on a DataFrame
+---------------------------------------------------------------------
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, avg, max, min, count
+ 
+spark = SparkSession.builder.appName("DataFrameSQLPractical").getOrCreate()
+ 
+data = [
+(1, "Asha" , "IT" , 50000),
+(2, "Ravi" , "HR" , 42000),
+(3, "Neha" , "IT" , 60000),
+(4, "Amit" , "Finance" , 52000),
+(5, "Priya", "HR", 45000),
+(6, "Karan", "Finance", 65000)
+]
+columns = ["id" , "name" , "department" , "salary"]
+ 
+df = spark.createDataFrame(data , columns)
+print("Original Dataframe: ")
+df.show()
+ 
+df.createOrReplaceTempView("employees")
+ 
+print("Employees with salary greater than 45000: ")
+spark.sql("""
+SELECT name , department , salary
+FROM employees
+WHERE salary > 45000
+ORDER BY salary DESC
+""").show()
+ 
+print("Average salary by department using SQL: ")
+spark.sql("""
+SELECT department,
+COUNT(*) AS employee_count,
+ROUND(AVG(salary), 2) AS average_salary
+FROM employees
+GROUP BY department
+ORDER BY average_salary DESC
+""").show()
+ 
+print("Employees in the IT department:")
+df.filter(col("department") == "IT").select(
+"name", "salary"
+).show()
+ 
+print("Salary summary by department using DataFrame functions:")
+df.groupBy("department").agg(
+count("*").alias("employee_count"),
+avg("salary").alias("average_salary"),
+min("salary").alias("minimum_salary"),
+max("salary").alias("maximum_salary")
+).orderBy(col("average_salary").desc()).show()
+ 
+ 
+=====================================================================
+PRACTICAL 6
+QUESTION: Total Spent by Customer using DataFrames
+---------------------------------------------------------------------
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import sum as _sum , col
+ 
+spark = SparkSession.builder \
+    .appName("TotalSpentByCustomer") \
+    .getOrCreate()
+ 
+data = [
+(1, 100.0), (2, 200.0), (1, 50.0),
+(3, 75.0), (2, 125.0), (3, 25.0),
+(1, 200.0), (4, 300.0), (2, 50.0)
+]
+columns = ["customerID", "amount"]
+ 
+transactions = spark.createDataFrame(data , columns)
+print("Transaction Data: ")
+transactions.show()
+ 
+totalSpent = transactions.groupBy("customerID").agg(
+_sum("amount").alias("totalSpent")
+)
+ 
+totalSpent = totalSpent.orderBy(col("totalSpent").desc())
+print("Total Spent by Each Customer:")
+totalSpent.show()
+ 
+ 
+=====================================================================
+PRACTICAL 7
+QUESTION: Use Broadcast Variables to Display Movie Names Instead of ID Numbers
+---------------------------------------------------------------------
+# Movie ID to movie name lookup table
+movieNames = {
+    1: "Toy Story (1995)",
+    2: "Jumanji (1995)",
+    3: "Grumpier Old Men (1995)",
+    4: "Waiting to Exhale (1995)",
+    5: "Father of the Bride Part II (1995)"
+}
+ 
+# Sample rating records: (userID, movieID, rating)
+ratings = [
+(101, 1, 4.0), (102, 2, 3.5), (101, 3, 4.5),
+(103, 1, 5.0), (102, 5, 3.0), (104, 4, 4.0)
+]
+ratingsRDD = sc.parallelize(ratings)
+ 
+# Broadcast the lookup dictionary to worker nodes
+movieNamesBroadcast = sc.broadcast(movieNames)
+ 
+# Replace movie IDs with movie names using the broadcast value
+movieRatings = ratingsRDD.map(
+    lambda record: (
+        record[0],
+        movieNamesBroadcast.value.get(record[1], "Unknown Movie"),
+        record[2]
+    )
+)
+ 
+for record in movieRatings.collect():
+    print("User ID: {}, Movie: {}, Rating: {}".format(
+        record[0], record[1], record[2]
+    ))
+# Optional: inspect the broadcast lookup table
+print("\nBroadcast lookup available:", len(movieNamesBroadcast.value), "movies")
+ 
+ 
+=====================================================================
+PRACTICAL 8
+QUESTION: Create Similar Movies from One Million Ratings
+---------------------------------------------------------------------
+from operator import add
+ 
+# Sample records: (userID, movieID, rating)
+# This small sample demonstrates the algorithm;
+# it is not the full one-million-rating dataset.
+sampleRatings = [
+(1, 1, 5.0), (1, 2, 4.0), (1, 3, 4.0), (1, 4, 3.0),
+(2, 1, 4.0), (2, 2, 5.0), (2, 3, 3.0),
+(3, 1, 4.0), (3, 2, 4.0), (3, 5, 5.0),
+(4, 1, 3.0), (4, 3, 5.0), (4, 4, 4.0),
+(5, 2, 4.0), (5, 3, 4.0), (5, 5, 4.0),
+(6, 1, 5.0), (6, 2, 3.0), (6, 4, 4.0)
+]
+ 
+movieNames = {
+1: "Toy Story (1995)",
+2: "Jumanji (1995)",
+3: "Grumpier Old Men (1995)",
+4: "Waiting to Exhale (1995)",
+5: "Father of the Bride Part II (1995)"
+}
+ 
+TARGET_MOVIE_ID = 1
+ratingsRDD = sc.parallelize(sampleRatings)
+ 
+# Pair each user with the movie IDs they rated
+userMoviePairs = ratingsRDD.map(lambda r: (r[0], r[1]))
+ 
+# Find users who rated the target movie
+targetUsers = userMoviePairs.filter(
+lambda pair: pair[1] == TARGET_MOVIE_ID
+).map(lambda pair: (pair[0], 1))
+ 
+# Get all movies rated by those users
+allUserMovies = userMoviePairs.join(
+userMoviePairs.map(lambda pair: (pair[0], pair[1]))
+) if False else None
+ 
+# Simpler and clear approach: group movie IDs by user
+moviesByUser = userMoviePairs.groupByKey().mapValues(list)
+ 
+targetRaters = moviesByUser.filter(
+lambda pair: TARGET_MOVIE_ID in pair[1]
+)
+ 
+coRatedMovies = targetRaters.flatMap(
+lambda pair: [(movieID, 1) for movieID in pair[1]
+if movieID != TARGET_MOVIE_ID]
+)
+ 
+similarCounts = coRatedMovies.reduceByKey(add)
+ 
+# Broadcast names so movie IDs can be displayed as titles
+movieNamesBroadcast = sc.broadcast(movieNames)
+ 
+results = similarCounts.map(
+lambda pair: (
+pair[0],
+pair[1],
+movieNamesBroadcast.value.get(pair[0], "Unknown Movie")
+)
+).sortBy(lambda x: (-x[1], x[0])).collect()
+ 
+print("Movies similar to:", movieNames[TARGET_MOVIE_ID])
+print("Ranked by number of users who also rated the target movie:")
+for movieID, count, title in results:
+    print("{} (ID: {}) - co-ratings: {}".format(title, movieID, count))
+ 
+ 
+=====================================================================
+PRACTICAL 9
+QUESTION: Using Spark ML to Produce Movie Recommendations
+---------------------------------------------------------------------
+from pyspark.sql import SparkSession
+from pyspark.sql.types import StructType, StructField, IntegerType, FloatType
+from pyspark.ml.recommendation import ALS
+from pyspark.sql.functions import col
+ 
+data = [
+(1, 1, 5.0), (1, 2, 4.0), (1, 3, 1.0), (1, 4, 4.0),
+(2, 1, 4.0), (2, 2, 5.0), (2, 3, 1.0), (2, 5, 4.0),
+(3, 1, 1.0), (3, 2, 2.0), (3, 3, 5.0), (3, 4, 1.0),
+(4, 1, 2.0), (4, 3, 4.0), (4, 4, 5.0), (4, 5, 3.0),
+(5, 2, 4.0), (5, 3, 2.0), (5, 4, 4.0), (5, 5, 5.0)
+]
+ 
+schema = StructType([
+StructField("userId", IntegerType(), False),
+StructField("movieId", IntegerType(), False),
+StructField("rating", FloatType(), False)
+])
+ 
+ratings = spark.createDataFrame(data, schema)
+print("Sample ratings:")
+ratings.show()
+ 
+# Train ALS collaborative-filtering model
+als = ALS(
+userCol="userId",
+itemCol="movieId",
+ratingCol="rating",
+rank=5,
+maxIter=10,
+regParam=0.1,
+coldStartStrategy="drop",
+nonnegative=True,
+seed=42
+)
+ 
+model = als.fit(ratings)
+ 
+# Generate top 3 movie recommendations for each user
+userRecs = model.recommendForAllUsers(3)
+print("Top 3 recommendations for each user:")
+userRecs.show(truncate=False)
+ 
+# Generate recommendations for a specific user
+selectedUser = 1
+singleUser = ratings.select("userId").distinct().filter(
+col("userId") == selectedUser
+)
+specificRecs = model.recommendForUserSubset(singleUser, 3)
+print("Recommendations for user", selectedUser)
+specificRecs.show(truncate=False)
