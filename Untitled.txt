@@ -1,3 +1,42 @@
+C:\Users\Bshr>python -m pip install pyspark==4.2.0
+C:\Users\Bshr>python -c "import pyspark;print(pyspark.__version__)"
+
+C:\Users\Bshr>set PYSPARK_PYTHON=python
+C:\Users\Bshr>set PYSPARK_DRIVER_PYTHON=python
+
+C:\Users\Bshr>spark-shell
+C:\Users\Bshr>pyspark
+
+
+==============================================================================================
+PRACT 2a
+
+C:\Users\Bshr>set PYSPARK_PYTHON=C:\Users\Bshr\AppData\Local\Programs\Python\Python312\python.exe
+
+C:\Users\Bshr>set PYSPARK_DRIVER_PYTHON=C:\Users\Bshr\AppData\Local\Programs\Python\Python312\python.exe
+
+C:\Users\Bshr>pyspark
+>>>
+
+
+from pyspark import SparkContext 
+data = [1, 2, 3, 4, 5] 
+sc = SparkContext.getOrCreate() 
+rdd = sc.parallelize(data) 
+
+squaredRDD = rdd.map(lambda x: x * x) 
+print("SquaredRDD:", squaredRDD.take(5))
+
+result = squaredRDD.reduce(lambda x, y: x + y) 
+print("Result:", result) 
+
+
+squaredRDD.persist() 
+squaredRDD.cache() 
+
+
+
+
 SETUP CELL (same at the top of every practical)
 ---------------------------------------------------------------------
 !java -version
