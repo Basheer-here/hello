@@ -1,0 +1,109 @@
+!java -version 
+import sys 
+import pyspark 
+print("Python version:", sys.version) 
+print("PySpark version:", pyspark.__version__) 
+from pyspark.sql import SparkSession 
+from pyspark import SparkContext 
+spark = SparkSession.builder \
+  .appName("SparkPracticals") \
+  .getOrCreate() 
+sc = spark.sparkContext 
+print("Spark version:", spark.version) 
+print("Scala version:", 
+spark._jvm.scala.util.Properties.versionNumberString())
+
+
+
+!pip install pyspark
+
+from pyspark.sql import SparkSession
+
+# Initialize Spark Session and Context
+spark = SparkSession.builder.appName("ColabSpark").getOrCreate()
+sc = spark.sparkContext
+
+
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("SparkPracticals").getOrCreate()
+sc = spark.sparkContext
+
+
+======================================================================
+PRACT 2B
+#Creation of RDD
+data = [1, 2, 3, 4, 5]
+rdd = sc.parallelize(data)
+print("RDD ELEMENTS:",rdd.collect())
+
+#Applying map() to each element in RDD
+sqrdd=rdd.map(lambda x:x*x)
+print(sqrdd.collect())
+
+#sum using reduce()
+sum=sqrdd.reduce(lambda x,y:x+y)
+print(sum)
+
+sqrdd.cache()
+print(sqrdd.is_cached)
+
+========================================================================
+PRACT 4
+
+sc=SparkContext.getOrCreate()
+
+data=["Apache is Fast",
+      "Apache is used for Big Data",
+      "Big Data Processing with Spark"]
+textRDD=sc.parallelize(data)
+
+wordsRDD = textRDD.flatMap(lambda line: line.split())
+wordPairsRDD = wordsRDD.map(lambda word: (word.lower(), 1))
+wordCountsRDD = wordPairsRDD.reduceByKey(lambda a, b: a + b)
+
+for word, count in sorted(wordCountsRDD.collect()):
+  print(f"{word}: {count}")
+
+==========================================================================
+pract 7
+
+# Movie ID to movie name lookup table 
+movieNames = { 
+    1: "Toy Story (1995)", 
+    2: "Jumanji (1995)", 
+    3: "Grumpier Old Men (1995)", 
+    4: "Waiting to Exhale (1995)", 
+    5: "Father of the Bride Part II (1995)" 
+} 
+  
+# Sample rating records: (userID, movieID, rating) 
+ratings = [ 
+    (101, 1, 4.0), (102, 2, 3.5), (101, 3, 4.5), 
+    (103, 1, 5.0), (102, 5, 3.0), (104, 4, 4.0) 
+] 
+ratingsRDD = sc.parallelize(ratings) 
+
+
+movieNamesBroadcast = sc.broadcast(movieNames) 
+
+movieRatings = ratingsRDD.map( 
+    lambda record: ( 
+        record[0], 
+        movieNamesBroadcast.value.get(record[1], "Unknown Movie"), 
+        record[2] 
+    ) 
+) 
+  
+for record in movieRatings.collect(): 
+    print("User ID: {}, Movie: {}, Rating: {}".format( 
+        record[0], record[1], record[2] 
+    )) 
+  
+# Optional: inspect the broadcast lookup table 
+print("\nBroadcast lookup available:", len(movieNamesBroadcast.value), 
+"movies") 
+
+==========================================================================
+
+
+
